@@ -7,6 +7,9 @@
   var GA4_ID = ''; // e.g. 'G-XXXXXXX' — set after launch (see SEO-REPORT.md)
   var d = document, html = d.documentElement, lang = html.lang.slice(0, 2);
   html.classList.add('js');
+  // screenshot harness (?shot): load every image now and skip the reveal fade
+  if (/[?&]shot/.test(location.search)) { html.classList.add('shot'); d.querySelectorAll('img[loading=lazy]').forEach(function (i) { var n = i.cloneNode(); n.loading = 'eager'; i.parentNode.replaceChild(n, i); });
+    var sy = 0; (function step() { sy += 700; window.scrollTo(0, sy); if (sy < d.body.scrollHeight) setTimeout(step, 60); else window.scrollTo(0, 0); })(); }
   window.dataLayer = window.dataLayer || [];
   function track(event, params) {
     var p = params || {}; p.event = event; p.page_language = lang;
@@ -20,7 +23,7 @@
   function onScroll() {
     var y = window.scrollY;
     if (hdr) hdr.classList.toggle('scrolled', y > 8);
-    if (bar) bar.classList.toggle('show', y > 520);
+    if (bar) { var hh = d.querySelector('.hero, .page-hero'); bar.classList.toggle('show', y > (hh ? hh.offsetTop + hh.offsetHeight - 80 : 520)); }
   }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   var mb = d.querySelector('.menu-btn');
@@ -46,7 +49,7 @@
   /* ---- reveal on scroll ---- */
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var rv = d.querySelectorAll('.rv');
-  if ('IntersectionObserver' in window && !reduce) {
+  if ('IntersectionObserver' in window && !reduce && !html.classList.contains('shot')) {
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
     }, { rootMargin: '0px 0px -8% 0px' });
@@ -129,6 +132,19 @@
     var s = d.createElement('script'); s.async = true; s.src = 'https://www.instagram.com/embed.js'; d.body.appendChild(s);
     track('instagram_embed_load', {});
   });
+
+  /* ---- review row: arrow buttons ---- */
+  var row = d.querySelector('.stories');
+  if (row) {
+    var navs = d.querySelectorAll('.story-nav .nav-b');
+    var upd = function () { var m = row.scrollWidth - row.clientWidth - 4; navs[0].disabled = row.scrollLeft < 4; navs[1].disabled = row.scrollLeft > m; };
+    navs.forEach(function (b) { b.addEventListener('click', function () {
+      var c = row.querySelector('.story'), from = row.scrollLeft, to = Math.max(0, from + (+b.getAttribute('data-dir')) * (c.offsetWidth + 18));
+      row.scrollTo({ left: to, behavior: reduce ? 'auto' : 'smooth' });
+      setTimeout(function () { if (Math.abs(row.scrollLeft - from) < 2) row.scrollLeft = to; }, 450); // smooth scroll can stall with scroll-snap
+    }); });
+    row.addEventListener('scroll', upd, { passive: true }); upd();
+  }
 
   /* ---- optional GA4 with consent (inactive until GA4_ID is set) ---- */
   if (GA4_ID) {
